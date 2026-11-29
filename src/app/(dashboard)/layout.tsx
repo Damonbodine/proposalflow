@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useConvexAuth, useQuery, useMutation } from "convex/react";
-import { useUser } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 import { api } from "@convex/_generated/api";
 import { DemoMode } from "@/components/demo-mode";
@@ -16,32 +16,25 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const { user: clerkUser } = useUser();
   const convexUser = useQuery(
     api.users.getCurrentUser,
     isAuthenticated ? {} : "skip"
   );
-  const createUser = useMutation(api.users.createFromClerk);
+  // Creates the user's own record on first sign-in. The server takes the
+  // identity from the verified Clerk session, not from anything sent here.
+  const ensureCurrentUser = useMutation(api.users.ensureCurrentUser);
   const creatingRef = useRef(false);
 
   useEffect(() => {
-    if (
-      isAuthenticated &&
-      clerkUser &&
-      convexUser === null &&
-      !creatingRef.current
-    ) {
+    if (isAuthenticated && convexUser === null && !creatingRef.current) {
       creatingRef.current = true;
-      createUser({
-        clerkId: clerkUser.id,
-        name: clerkUser.fullName ?? clerkUser.primaryEmailAddress?.emailAddress ?? "User",
-        email: clerkUser.primaryEmailAddress?.emailAddress ?? "",
-        avatarUrl: clerkUser.imageUrl,
-      }).finally(() => {
-        creatingRef.current = false;
-      });
+      ensureCurrentUser({})
+        .catch(console.error)
+        .finally(() => {
+          creatingRef.current = false;
+        });
     }
-  }, [isAuthenticated, clerkUser, convexUser, createUser]);
+  }, [isAuthenticated, convexUser, ensureCurrentUser]);
 
   if (isLoading) {
     return (
@@ -56,10 +49,24 @@ export default function DashboardLayout({
   }
 
   // Wait for user record to exist before rendering children
-  if (convexUser === undefined) {
+  if (!convexUser) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (!convexUser.isActive) {
+    return (
+      <div className="flex h-screen items-center justify-center p-6">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+          <p className="text-base font-semibold">Waiting for access</p>
+          <p className="text-sm text-muted-foreground">
+            Your account is set up. An Admin needs to activate it under Settings &gt; Users before you can see contacts and proposals.
+          </p>
+          <UserButton />
+        </div>
       </div>
     );
   }

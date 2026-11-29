@@ -15,7 +15,7 @@ export const list = query({
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!currentUser || currentUser.role !== "Admin") {
+    if (!currentUser || !currentUser.isActive || currentUser.role !== "Admin") {
       return [];
     }
     const takeLimit = args.limit ?? 100;

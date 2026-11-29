@@ -8,7 +8,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -27,7 +27,7 @@ export const list = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     let meetings;
     if (user.role === "SalesRep") {
       if (args.status !== undefined) {
@@ -80,7 +80,7 @@ export const get = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return null;
+    if (!user || !user.isActive) return null;
     const meeting = await ctx.db.get(args.meetingId);
     if (!meeting) return null;
     if (user.role === "SalesRep" && meeting.organizerId !== user._id) {

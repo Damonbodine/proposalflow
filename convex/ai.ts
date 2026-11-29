@@ -1,5 +1,22 @@
 import { action } from "./_generated/server";
+import type { ActionCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
+
+const MODEL = process.env.OPENROUTER_MODEL ?? "nvidia/nemotron-3-super-120b-a12b:free";
+
+// Every AI action runs only for an active ProposalFlow user, checked before any
+// prompt is sent. The actions read no records; they only rewrite text the
+// signed-in user already has on screen.
+async function requireActiveCaller(
+  ctx: ActionCtx
+): Promise<{ _id: Id<"users">; role: "Admin" | "BusinessOwner" | "SalesRep" }> {
+  const caller: { _id: Id<"users">; role: "Admin" | "BusinessOwner" | "SalesRep" } | null =
+    await ctx.runQuery(internal.users.getActiveCaller, {});
+  if (!caller) throw new Error("Your account is not active yet.");
+  return caller;
+}
 
 const PROMPTS: Record<string, string> = {
   proposalContent:
@@ -29,7 +46,7 @@ async function callOpenRouter(systemPrompt: string, userMessage: string): Promis
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "nvidia/nemotron-3-super-120b-a12b:free",
+        model: MODEL,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage },
@@ -57,7 +74,8 @@ export const generate = action({
     fieldName: v.string(),
     context: v.any(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx);
     const systemPrompt = PROMPTS[args.fieldName];
     if (!systemPrompt) {
       throw new Error(`Unknown field name: ${args.fieldName}`);
@@ -83,7 +101,8 @@ export const generateProposalDraft = action({
     pricing: v.optional(v.string()),
     proposalTitle: v.string(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx);
     const systemPrompt = `You are a professional sales consultant creating a comprehensive business proposal. Generate a complete, well-structured proposal with the following sections, each clearly labeled with a heading:
 
 1. **Executive Summary** — A concise overview of the proposal and key value proposition.
@@ -116,7 +135,8 @@ export const extractMeetingActionItems = action({
     meetingTitle: v.optional(v.string()),
     attendees: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx);
     const systemPrompt = `You are a professional meeting analyst. Given raw meeting notes, extract and organize the information into a structured JSON format. Your output must be valid JSON with this exact structure:
 
 {
@@ -151,7 +171,8 @@ export const analyzeWinLoss = action({
     contactNotes: v.optional(v.string()),
     competitionContext: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx);
     const systemPrompt = `You are a sales strategy analyst performing a win/loss analysis. Based on the proposal details, client profile, and outcome, provide a thorough analysis. Structure your response as follows:
 
 1. **Outcome Summary** — Brief statement of the result.
@@ -190,7 +211,8 @@ export const draftFollowUpEmail = action({
     relationshipStage: v.optional(v.string()),
     additionalContext: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    await requireActiveCaller(ctx);
     const systemPrompt = `You are a professional sales representative drafting a follow-up email. Based on the proposal status, relationship context, and timing, write an appropriate follow-up email. The tone should be:
 
 - If proposal is Draft/Revised: encouraging and offering to discuss further

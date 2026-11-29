@@ -8,7 +8,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -21,7 +21,7 @@ export const getStats = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return null;
+    if (!user || !user.isActive) return null;
     let contacts;
     let proposals;
     let meetings;
@@ -80,7 +80,7 @@ export const getRecentActivity = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     const takeLimit = args.limit ?? 20;
     let activities;
     if (user.role === "SalesRep") {
@@ -108,7 +108,7 @@ export const getPipelineBreakdown = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     let contacts;
     if (user.role === "SalesRep") {
       contacts = await ctx.db

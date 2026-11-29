@@ -8,7 +8,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -23,7 +23,7 @@ export const listMine = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     let notifications;
     if (args.unreadOnly) {
       notifications = await ctx.db
@@ -53,7 +53,7 @@ export const getUnreadCount = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return 0;
+    if (!user || !user.isActive) return 0;
     const unread = await ctx.db
       .query("notifications")
       .withIndex("by_user_isRead", (q: any) =>
