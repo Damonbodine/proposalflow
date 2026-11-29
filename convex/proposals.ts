@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { getActiveUser } from "./authHelpers";
 
 async function getAuthenticatedUser(ctx: any) {
   const identity = await ctx.auth.getUserIdentity();
@@ -8,7 +9,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -25,7 +26,7 @@ export const list = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     let proposals;
     if (user.role === "SalesRep") {
       if (args.status !== undefined) {
@@ -74,7 +75,7 @@ export const get = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return null;
+    if (!user || !user.isActive) return null;
     const proposal = await ctx.db.get(args.proposalId);
     if (!proposal) return null;
     if (user.role === "SalesRep" && proposal.createdById !== user._id) {
@@ -87,9 +88,16 @@ export const get = query({
 export const search = query({
   args: { query: v.string() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return [];
-    const all = await ctx.db.query("proposals").collect();
+    const user = await getActiveUser(ctx);
+    if (!user) return [];
+    // Sales reps only search their own proposals, matching proposals:list.
+    const all =
+      user.role === "SalesRep"
+        ? await ctx.db
+            .query("proposals")
+            .withIndex("by_createdById", (q) => q.eq("createdById", user._id))
+            .collect()
+        : await ctx.db.query("proposals").collect();
     const q = args.query.toLowerCase();
     return all.filter(p =>
       p.title.toLowerCase().includes(q) ||

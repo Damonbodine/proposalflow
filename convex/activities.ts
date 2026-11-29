@@ -8,7 +8,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -24,7 +24,7 @@ export const listByContact = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return [];
+    if (!user || !user.isActive) return [];
     const contact = await ctx.db.get(args.contactId);
     if (!contact) return [];
     if (user.role === "SalesRep" && contact.ownerId !== user._id) {

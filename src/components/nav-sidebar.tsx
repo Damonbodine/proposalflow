@@ -25,6 +25,7 @@ import {
   Settings,
   LogOut,
   Zap,
+  UserCog,
 } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
 import { ContactQuickAdd } from "@/components/contact-quick-add";
@@ -39,9 +40,11 @@ const navItems = [
   { label: "Templates", href: "/templates", icon: LayoutTemplate },
   { label: "Reminders", href: "/reminders", icon: Bell },
   { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Users", href: "/settings/users", icon: UserCog },
 ];
 
 const adminOnlyItems = ["/templates"];
+const strictAdminItems = ["/settings/users"];
 
 export function NavSidebar() {
   const currentUser = useQuery(api.users.getCurrentUser);
@@ -51,6 +54,9 @@ export function NavSidebar() {
   const { signOut } = useClerk();
 
   const filteredItems = navItems.filter((item) => {
+    if (strictAdminItems.includes(item.href)) {
+      return currentUser?.role === "Admin";
+    }
     if (adminOnlyItems.includes(item.href)) {
       return currentUser?.role === "Admin" || currentUser?.role === "BusinessOwner";
     }
@@ -79,7 +85,9 @@ export function NavSidebar() {
         </div>
         <SidebarMenu className="space-y-0.5">
           {filteredItems.map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive =
+              pathname.startsWith(item.href) &&
+              !(item.href === "/settings" && pathname.startsWith("/settings/users"));
             const Icon = item.icon;
             return (
               <SidebarMenuItem key={item.href}>

@@ -8,7 +8,7 @@ async function getAuthenticatedUser(ctx: any) {
     .query("users")
     .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
     .unique();
-  if (!user) throw new Error("The requested user was not found.");
+  if (!user || !user.isActive) throw new Error("The requested user was not found.");
   return user;
 }
 
@@ -21,7 +21,7 @@ export const getMine = query({
       .query("users")
       .withIndex("by_clerkId", (q: any) => q.eq("clerkId", identity.subject))
       .unique();
-    if (!user) return null;
+    if (!user || !user.isActive) return null;
     const settings = await ctx.db
       .query("userSettings")
       .withIndex("by_userId", (q: any) => q.eq("userId", user._id))
